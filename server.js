@@ -42,6 +42,11 @@ const readBody = req => new Promise(resolve => {
   let s = ''; req.on('data', c => { s += c; if (s.length > 1e6) req.destroy(); });
   req.on('end', () => { try { resolve(JSON.parse(s || '{}')); } catch { resolve({}); } });
 });
+// Rank by score only; ties share the same rank (1, 2, 2, 4 ...)
+function rankResults() {
+  const r = readResults().sort((a, b) => b.score - a.score || a.at.localeCompare(b.at));
+  return r.map(x => ({ ...x, rank: 1 + r.filter(y => y.score > x.score).length }));
+}
 const played = (results, name) => results.some(r => r.player.toLowerCase() === name.toLowerCase());
 
 http.createServer(async (req, res) => {
@@ -66,7 +71,6 @@ http.createServer(async (req, res) => {
     const b = await readBody(req);
     const player = String(b.name || '').trim().slice(0, 40);
     const answers = b.answers || {};
-    const seconds = Math.max(0, Math.round(Number(b.seconds) || 0));
     if (!player) return send(res, 400, { error: 'Name required.' });
     const results = readResults();
     if (played(results, player)) return send(res, 409, { error: 'That name has already played.' });
@@ -78,7 +82,7 @@ http.createServer(async (req, res) => {
       if (correct) score++;
       return { number: s.number, given, correct };
     });
-    results.push({ player, score, total: shoes.length, seconds, detail, at: new Date().toISOString() });
+    results.push({ player, score, total: shoes.length, detail, at: new Date().toISOString() });
     writeResults(results);
     return send(res, 200, { score, total: shoes.length });
   }
@@ -86,8 +90,7 @@ http.createServer(async (req, res) => {
   if (p.startsWith('/api/admin/')) {
     if (req.headers['x-admin-password'] !== ADMIN_PASSWORD) return send(res, 401, { error: 'Unauthorized' });
     if (m === 'GET' && p === '/api/admin/results') {
-      const ranked = readResults().sort((a, b) => b.score - a.score || a.seconds - b.seconds).map((r, i) => ({ ...r, rank: i + 1 }));
-      return send(res, 200, { results: ranked, shoes: loadShoes().map(s => ({ number: s.number, answer: s.answer })) });
+      return send(res, 200, { results: rankResults(), shoes: loadShoes().map(s => ({ number: s.number, answer: s.answer })) });
     }
     if (m === 'DELETE' && p === '/api/admin/results') { writeResults([]); return send(res, 200, { ok: true }); }
     if (m === 'DELETE' && p.startsWith('/api/admin/results/')) {
@@ -97,6 +100,9 @@ http.createServer(async (req, res) => {
     }
   }
 
+  if (m === 'GET' && p === '/api/leaderboard')   // public: names and scores only
+    return send(res, 200, rankResults().map(({ rank, player, score, total }) => ({ rank, player, score, total })));
+  if (m === 'GET' && p === '/leaderboard') return sendFile(res, path.join(PUBLIC_DIR, 'leaderboard.html'));
   if (m === 'GET' && p === '/admin') return sendFile(res, path.join(PUBLIC_DIR, 'admin.html'));
   if (m === 'GET' && (p === '/' || p === '/index.html')) return sendFile(res, path.join(PUBLIC_DIR, 'index.html'));
   send(res, 404, 'Not found', 'text/plain');
