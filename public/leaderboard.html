@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arrival game – Leaderboard</title>
+<style>
+  body{margin:0;min-height:100vh;font-family:Georgia,serif;color:#fff8e7;overflow:hidden;
+    background:radial-gradient(ellipse at 80% 0%,rgba(200,30,46,.35),transparent 55%),linear-gradient(#0a3c24,#082b1a)}
+  .lights{height:36px;background:repeating-linear-gradient(90deg,#ff4646 0 40px,#ffd746 40px 80px,#5ac8ff 80px 120px,#78e678 120px 160px);
+    opacity:.85;border-bottom:6px solid #14653a}
+  h1{text-align:center;color:#f5c842;font-size:clamp(36px,6vw,72px);margin:20px 0 4px}
+  .sub{text-align:center;opacity:.85;margin-bottom:18px;font-size:clamp(14px,2vw,22px)}
+  .board{max-width:820px;margin:0 auto;padding:0 16px}
+  .row{display:flex;align-items:center;background:#fff8e7;color:#0e4d2f;border:4px solid #f5c842;border-radius:16px;
+    margin:10px 0;padding:10px 18px;font-size:clamp(20px,3.2vw,36px);font-weight:700}
+  .row:nth-child(even){border-color:#e04b55}
+  .rank{width:64px;height:64px;border-radius:50%;background:#c81e2e;color:#fff;display:flex;align-items:center;justify-content:center;margin-right:18px;flex:none}
+  .name{flex:1}.score{color:#c81e2e}
+  .row.first{transform:scale(1.04);background:#fff3c4}
+  .empty{text-align:center;font-size:28px;margin-top:60px}
+  .snow{position:fixed;inset:0;pointer-events:none}
+</style></head><body>
+<div class="lights"></div>
+<h1>Leaderboard</h1><div class="sub">Arrival game – top shoe spotters</div>
+<div class="board" id="board"></div>
+<canvas class="snow" id="snow"></canvas>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){
+  try{
+    const r = await (await fetch('/api/leaderboard')).json();
+    document.getElementById('board').innerHTML = r.length ? r.slice(0,10).map(x =>
+      `<div class="row ${x.rank===1?'first':''}"><div class="rank">${x.rank}</div><div class="name">${esc(x.player)}</div><div class="score">${x.score} / ${x.total}</div></div>`).join('')
+      : '<div class="empty">Waiting for the first player… scan the QR code!</div>';
+  }catch(e){}
+}
+load(); setInterval(load, 4000);
+const c=document.getElementById('snow'),x=c.getContext('2d');let f=[];
+function size(){c.width=innerWidth;c.height=innerHeight;f=Array.from({length:90},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:1+Math.random()*3,v:.4+Math.random()*1.2}));}
+size();addEventListener('resize',size);
+(function t(){x.clearRect(0,0,c.width,c.height);x.fillStyle='rgba(255,255,255,.8)';
+f.forEach(p=>{p.y+=p.v;if(p.y>c.height){p.y=-5;p.x=Math.random()*c.width}x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill()});requestAnimationFrame(t)})();
+</script></body></html>

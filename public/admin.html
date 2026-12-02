@@ -25,7 +25,7 @@
   <div class="stats"><div class="stat"><b id="nPlayers">0</b>Players</div><div class="stat"><b id="avg">–</b>Average score</div><div class="stat"><b id="best">–</b>Top score</div></div>
   <button class="sec" onclick="load()">Refresh</button><button onclick="resetAll()">Reset all results</button>
   <p></p>
-  <table><thead><tr><th>Rank</th><th>Player</th><th>Score</th><th>Time</th><th>Answers</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <table><thead><tr><th>Rank</th><th>Player</th><th>Score</th><th>Answers</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 </div>
 <script>
 let pw = sessionStorage.getItem('pw') || '';
@@ -40,10 +40,9 @@ async function load(show){
   document.getElementById('nPlayers').textContent = results.length;
   document.getElementById('avg').textContent = results.length ? (results.reduce((a,x)=>a+x.score,0)/results.length).toFixed(1) : '–';
   document.getElementById('best').textContent = results.length ? results[0].score : '–';
-  const fmt = s => Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s';
   const ans = new Map(shoes.map(s=>[s.number,s.answer]));
   document.getElementById('rows').innerHTML = results.map(r => `<tr class="${r.rank<=3?'top':''}">
-    <td>${r.rank}</td><td>${esc(r.player)}</td><td>${r.score} / ${r.total}</td><td>${fmt(r.seconds)}</td>
+    <td>${r.rank}</td><td>${esc(r.player)}</td><td>${r.score} / ${r.total}</td>
     <td><details><summary>View</summary>${r.detail.map(d=>`<div class="${d.correct?'ok':'bad'}">#${d.number}: ${esc(d.given)} ${d.correct?'✓':'✗ (is '+esc(ans.get(d.number))+')'}</div>`).join('')}</details></td>
     <td><button onclick="del('${encodeURIComponent(r.player)}')">Delete</button></td></tr>`).join('');
 }

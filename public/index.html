@@ -21,7 +21,8 @@
 </style></head><body>
 <div class="card" id="start">
   <h1>Arrival game</h1>
-  <p>Can you match the shoes with the colleague? The pictures on the screen are AI's interpretation of the shoes some of our colleagues wear from time to time (or every day). See how many you can get right!</p>
+  <p>Can you match the shoes with the colleague? The pictures on the screen are AI's interpretation of the shoes some of our colleagues wear from time to time (or every day). Remember that this is AI's interpretation! So please don't be offended if it is not the exact shoe nor the exact brand, that just adds to the challenge :)</p>
+  <p>See how many you can get right!</p>
   <input id="name" placeholder="Enter your name" maxlength="40" autocomplete="off">
   <div class="err" id="err"></div>
   <button id="startBtn">Start</button>
@@ -40,7 +41,7 @@
 </div>
 <script>
 const $ = id => document.getElementById(id);
-let cfg, name, idx = 1, answers = {}, t0;
+let cfg, name, idx = 1, answers = {};
 fetch('/api/config').then(r => r.json()).then(c => cfg = c);
 
 $('startBtn').onclick = async () => {
@@ -50,7 +51,7 @@ $('startBtn').onclick = async () => {
   if (!r.ok) return $('err').textContent = j.error;
   $('pick').innerHTML = '<option value="">Choose a name…</option>' + cfg.names.map(n => `<option>${n}</option>`).join('');
   $('start').classList.add('hidden'); $('quiz').classList.remove('hidden');
-  t0 = Date.now(); show();
+  show();
 };
 function show() {
   $('label').textContent = `Shoe ${idx} of ${cfg.count}`;
@@ -65,7 +66,7 @@ $('next').onclick = async () => {
   if (idx < cfg.count) { idx++; return show(); }
   $('next').disabled = true;
   const r = await fetch('/api/submit', {method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name, answers, seconds:(Date.now()-t0)/1000})});
+    body:JSON.stringify({name, answers})});
   const j = await r.json();
   if (!r.ok) { alert(j.error); return $('next').disabled = false; }
   $('quiz').classList.add('hidden'); $('done').classList.remove('hidden');
