@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arrival game – Admin</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#f3f5f9;color:#1b1b1b;padding:24px}
+  h1{margin:0 0 4px} .sub{color:#667;margin-bottom:16px}
+  .stats{display:flex;gap:12px;margin:16px 0;flex-wrap:wrap}
+  .stat{background:#fff;padding:14px 20px;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+  .stat b{font-size:28px;display:block}
+  table{border-collapse:collapse;width:100%;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+  th,td{padding:10px 14px;text-align:left;border-bottom:1px solid #eee}
+  th{background:#0f2a43;color:#fff}
+  tr.top td:first-child{font-weight:800;color:#d62839}
+  button{padding:8px 14px;border:0;border-radius:8px;background:#d62839;color:#fff;cursor:pointer;margin-right:6px}
+  button.sec{background:#0f2a43}
+  .ok{color:#1a8f3c}.bad{color:#d62839}
+  #login{max-width:320px;margin:80px auto;text-align:center}
+  input{padding:10px;font-size:16px;width:100%;margin-bottom:10px;border:2px solid #ccd;border-radius:8px}
+  .hidden{display:none} details{margin:0} summary{cursor:pointer;color:#0f2a43}
+</style></head><body>
+<div id="login"><h1>Admin</h1><input id="pw" type="password" placeholder="Password"><button onclick="login()">Log in</button><div id="msg" class="bad"></div></div>
+<div id="main" class="hidden">
+  <h1>Arrival game – Leaderboard</h1><div class="sub">Auto-refreshes every 5 seconds</div>
+  <div class="stats"><div class="stat"><b id="nPlayers">0</b>Players</div><div class="stat"><b id="avg">–</b>Average score</div><div class="stat"><b id="best">–</b>Top score</div></div>
+  <button class="sec" onclick="load()">Refresh</button><button onclick="resetAll()">Reset all results</button>
+  <p></p>
+  <table><thead><tr><th>Rank</th><th>Player</th><th>Score</th><th>Time</th><th>Answers</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+<script>
+let pw = sessionStorage.getItem('pw') || '';
+const H = () => ({'x-admin-password': pw});
+async function login(){ pw = document.getElementById('pw').value; await load(true); }
+async function load(show){
+  const r = await fetch('/api/admin/results',{headers:H()});
+  if (!r.ok) { if (show) document.getElementById('msg').textContent='Wrong password'; return; }
+  sessionStorage.setItem('pw', pw);
+  document.getElementById('login').classList.add('hidden'); document.getElementById('main').classList.remove('hidden');
+  const {results, shoes} = await r.json();
+  document.getElementById('nPlayers').textContent = results.length;
+  document.getElementById('avg').textContent = results.length ? (results.reduce((a,x)=>a+x.score,0)/results.length).toFixed(1) : '–';
+  document.getElementById('best').textContent = results.length ? results[0].score : '–';
+  const fmt = s => Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s';
+  const ans = new Map(shoes.map(s=>[s.number,s.answer]));
+  document.getElementById('rows').innerHTML = results.map(r => `<tr class="${r.rank<=3?'top':''}">
+    <td>${r.rank}</td><td>${esc(r.player)}</td><td>${r.score} / ${r.total}</td><td>${fmt(r.seconds)}</td>
+    <td><details><summary>View</summary>${r.detail.map(d=>`<div class="${d.correct?'ok':'bad'}">#${d.number}: ${esc(d.given)} ${d.correct?'✓':'✗ (is '+esc(ans.get(d.number))+')'}</div>`).join('')}</details></td>
+    <td><button onclick="del('${encodeURIComponent(r.player)}')">Delete</button></td></tr>`).join('');
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function del(p){ if(confirm('Delete this player?')){ await fetch('/api/admin/results/'+p,{method:'DELETE',headers:H()}); load(); } }
+async function resetAll(){ if(confirm('Delete ALL results?')){ await fetch('/api/admin/results',{method:'DELETE',headers:H()}); load(); } }
+if (pw) load(); setInterval(()=>{ if(pw) load(); },5000);
+</script></body></html>
